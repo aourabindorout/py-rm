@@ -6,6 +6,40 @@
 {% include "_navbar.html" %}
 
 <main class="flex-1 max-w-6xl w-full mx-auto px-4 sm:px-6 lg:px-8 py-8 sm:py-10 space-y-8">
+    {% if show_birthday_banner %}
+    <!-- Special Birthday Mode Banner -->
+    <section class="relative rounded-2xl p-[1px] bg-gradient-to-r from-emerald-400 via-cyan-400 to-fuchsia-500 shadow-xl shadow-emerald-500/15">
+        <div class="rounded-[15px] bg-slate-950/95 px-5 py-4 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+            <div class="flex items-center gap-3.5">
+                <span class="text-3xl animate-bounce">🎂</span>
+                <div>
+                    <h2 class="text-sm sm:text-base font-extrabold bg-gradient-to-r from-amber-300 via-pink-300 to-cyan-300 bg-clip-text text-transparent">
+                        LEVEL UP! Happy Birthday, {{ current_user.username }}! 🚀
+                    </h2>
+                    <p class="text-xs text-slate-300 mt-0.5">
+                        Zero bugs allowed today — enjoy your special birthday coding gift!
+                    </p>
+                </div>
+            </div>
+            <div class="flex flex-wrap items-center gap-2.5 shrink-0">
+                <button 
+                    type="button" 
+                    onclick="openBirthdayCelebration()" 
+                    class="px-3.5 py-2 rounded-xl bg-fuchsia-500/15 hover:bg-fuchsia-500/25 border border-fuchsia-500/30 text-fuchsia-300 text-xs font-bold transition-all cursor-pointer"
+                >
+                    🎆 Replay Fireworks
+                </button>
+                <a 
+                    href="/playground?template=birthday" 
+                    class="px-3.5 py-2 rounded-xl bg-gradient-to-r from-amber-400 to-orange-500 hover:from-amber-300 hover:to-orange-400 text-slate-950 text-xs font-extrabold shadow-md shadow-amber-500/20 transition-all"
+                >
+                    🎁 Open Birthday Gift
+                </a>
+            </div>
+        </div>
+    </section>
+    {% endif %}
+
     <!-- Hero Greeting & Overall Progress -->
     <section class="bg-gradient-to-br from-slate-900/90 via-slate-900/70 to-emerald-950/30 border border-slate-800 rounded-3xl p-6 sm:p-8 shadow-2xl relative overflow-hidden">
         <div class="absolute -top-24 -right-24 w-64 h-64 bg-emerald-500/10 rounded-full blur-3xl pointer-events-none"></div>
@@ -242,4 +276,8 @@
         </a>
     </section>
 </main>
+
+{% if show_birthday_banner %}
+    {% include "_birthday_modal.html" %}
+{% endif %}
 {% endblock %}

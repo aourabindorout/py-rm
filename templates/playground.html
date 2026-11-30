@@ -269,6 +269,35 @@ while attempts < 4:
         print(f"{guess} is too high!")
 else:
     print(f"Game over! The secret number was {secret}. Try again!")
+`,
+        birthday: `# 🎂 SECRET BIRTHDAY GIFT UNLOCKED! 🐍
+# Press "Run Code" (or Ctrl+Enter) to light the candles & get your coding fortune!
+
+import random
+
+hero = input("Enter the Birthday Hero's name: ").strip() or "{{ current_user.username }}"
+
+cake = f"""
+         i   i   i   i   i
+        | | | | | | | | | |
+      __|_|_|_|_|_|_|_|_|_|__
+     |  ~*~  HAPPY  ~*~      |
+     |    ~*~ BIRTHDAY! ~*~  |
+   __|_______________________|__
+  |    {hero.upper().center(19)}    |
+  |_____________________________|
+"""
+
+fortunes = [
+    "You will build an epic game this year! 🎮",
+    "Zero SyntaxErrors are heading your way! ⚡",
+    "Your next big Python project is going to blow minds! 🚀",
+    "Achievement Unlocked: +1000 Coding XP! 🏆",
+]
+
+print(cake)
+print(f"🎉 LEVEL UP! Happy Birthday, {hero}!")
+print(f"🔮 Birthday Coding Fortune: {random.choice(fortunes)}")
 `
     };
 
@@ -431,6 +460,17 @@ else:
                 runPythonCode();
             }
         });
+    }
+
+    // Auto-load template from query parameter (e.g., ?template=birthday)
+    const urlParams = new URLSearchParams(window.location.search);
+    const requestedTemplate = urlParams.get("template");
+    if (requestedTemplate && templates[requestedTemplate]) {
+        loadTemplate(requestedTemplate);
+        if (requestedTemplate === "birthday") {
+            clearTerminal();
+            appendTerminalLine("🎁 Birthday Gift Unwrapped! Click 'Run Code' (or press Ctrl+Enter) to light your Python cake!", "info");
+        }
     }
 </script>
 {% endblock %}

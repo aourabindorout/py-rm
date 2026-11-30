@@ -228,6 +228,22 @@ To prevent automated credential stuffing, bot scraping, and billing spikes from 
 
 ---
 
+### Phase 12: Interactive Birthday Login Celebration & Secret Playground Gift
+1. **Timezone-Aware Automatic Trigger (`app.py:is_birthday_today`)**:
+   - Uses IST (`UTC+05:30`) calendar matching (`BIRTHDAY_MONTH_DAY`, default `"12-01"`) so the surprise unlocks precisely at local midnight on his birthday.
+   - Setting `session["show_birthday_splash"] = True` inside `POST /login` launches the celebration **immediately upon login**, while maintaining zero exposure on the public `/login` endpoint.
+   - Subsequent page refreshes suppress auto-reopening while preserving a celebratory Birthday Banner all day with a **"🎆 Replay Fireworks"** control.
+2. **Full-Screen Fireworks, Neon Card & 8-Bit Web Audio Synth (`templates/_birthday_modal.html`)**:
+   - Built a 60fps HTML5 `<canvas>` physics engine launching colorful firework rockets, radial spark bursts, and confetti ribbons.
+   - Styled a cyber-Python `BirthdayLegend` card with catchy level-up messaging.
+   - Added an 8-bit chiptune *Happy Birthday* melody synthesized entirely via the browser's Web Audio API (`AudioContext`) — zero external MP3s and **\$0.00 egress bandwidth**.
+3. **Secret Birthday Python Gift (`templates/playground.html`)**:
+   - Added a `birthday` gift template accessible via `/playground?template=birthday` that renders an interactive ASCII birthday cake with candles and randomized coding fortunes.
+4. **Superuser Admin Preview (`templates/admin.html`)**:
+   - Added a **"🎂 Preview Birthday Surprise"** button (`/?birthday_preview=1`, strictly guarded by `is_superuser`) so the admin can preview the experience before midnight.
+
+---
+
 ## 🗄️ Database Schemas
 
 ### Firestore Document Structure (Production)
