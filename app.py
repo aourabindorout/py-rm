@@ -1,6 +1,5 @@
 import os
 import secrets
-from datetime import datetime, timedelta, timezone
 from functools import wraps
 from typing import Optional
 from flask import (
@@ -34,6 +33,8 @@ from db import (
     update_checklist_item,
     update_topic_completion,
     save_quiz_result,
+    is_birthday_mode_enabled,
+    set_birthday_mode,
 )
 from curriculum import (
     get_curriculum_data,
@@ -138,20 +139,6 @@ def enforce_authentication():
     g.current_user = user
 
 
-# IST timezone (UTC+05:30) so midnight Dec 1 matches the student's local clock
-IST_TZ = timezone(timedelta(hours=5, minutes=30))
-# Configurable birthday date in MM-DD format (default: December 1)
-BIRTHDAY_MONTH_DAY = os.environ.get("BIRTHDAY_MONTH_DAY", "12-01")
-
-
-def is_birthday_today(now_ist: Optional[datetime] = None) -> bool:
-    """Return True if today's IST date matches the configured birthday (or BIRTHDAY_FORCE=true)."""
-    if os.environ.get("BIRTHDAY_FORCE", "").lower() == "true":
-        return True
-    current = now_ist or datetime.now(IST_TZ)
-    return current.strftime("%m-%d") == BIRTHDAY_MONTH_DAY
-
-
 @app.route("/")
 def home():
     user = getattr(g, "current_user", None) or {"username": "Learner"}
@@ -159,11 +146,11 @@ def home():
     progress = get_user_progress(user["username"])
     summary = compute_progress_summary(progress)
 
-    is_birthday = is_birthday_today()
+    birthday_active = is_birthday_mode_enabled()
     is_preview = bool(user.get("is_superuser") and request.args.get("birthday_preview") == "1")
     just_logged_in_birthday = bool(session.pop("show_birthday_splash", False))
-    show_birthday_banner = is_birthday or is_preview
-    trigger_birthday_modal = (is_birthday and just_logged_in_birthday) or is_preview
+    show_birthday_banner = birthday_active or is_preview
+    trigger_birthday_modal = (birthday_active and just_logged_in_birthday) or is_preview
 
     return render_template(
         "home.html",
@@ -332,7 +319,7 @@ def login():
             )
             session["session_token"] = token
             session["csrf_token"] = secrets.token_hex(32)
-            if is_birthday_today():
+            if is_birthday_mode_enabled():
                 session["show_birthday_splash"] = True
             flash(f"Welcome back, {user['username']}!", "success")
             return redirect(url_for("home"))
@@ -358,7 +345,29 @@ def require_superuser(f):
 def admin_dashboard():
     users = list_all_users_with_progress()
     user = getattr(g, "current_user", None)
-    return render_template("admin.html", current_user=user, users=users)
+    return render_template(
+        "admin.html",
+        current_user=user,
+        users=users,
+        birthday_enabled=is_birthday_mode_enabled(),
+    )
+
+
+@app.route("/admin/toggle-birthday", methods=["POST"])
+@require_superuser
+@limiter.limit("10 per minute", key_func=get_remote_address)
+def admin_toggle_birthday():
+    _verify_csrf_or_abort()
+    enabled = request.form.get("enabled", "").lower() == "true"
+    try:
+        set_birthday_mode(enabled)
+        if enabled:
+            flash("Birthday Mode enabled! Every user will see the celebration on login.", "success")
+        else:
+            flash("Birthday Mode disabled. Normal roadmap view restored.", "info")
+    except Exception as e:
+        flash(f"Error updating Birthday Mode: {e}", "error")
+    return redirect(url_for("admin_dashboard"))
 
 
 @app.route("/admin/create-user", methods=["POST"])

@@ -1,14 +1,14 @@
-import os
 import time
 import unittest
-from datetime import datetime
 from unittest.mock import patch
-from app import app, limiter, is_birthday_today, IST_TZ
+from app import app, limiter
 from db import (
     init_db,
     create_or_update_user,
     delete_user,
     get_firestore_client,
+    is_birthday_mode_enabled,
+    set_birthday_mode,
     INACTIVITY_TIMEOUT_SECONDS,
 )
 
@@ -360,16 +360,65 @@ class AuthTestCase(unittest.TestCase):
         self.assertEqual(res.status_code, 200)
         self.assertIn(b"You cannot delete your own active superuser account", res.data)
 
-    def test_birthday_date_detection_and_login_trigger(self):
-        # 1. Verify IST date helper
-        nov_30 = datetime(2026, 11, 30, 23, 59, tzinfo=IST_TZ)
-        dec_1 = datetime(2026, 12, 1, 0, 1, tzinfo=IST_TZ)
-        with patch.dict(os.environ, {"BIRTHDAY_FORCE": ""}):
-            self.assertFalse(is_birthday_today(nov_30))
-            self.assertTrue(is_birthday_today(dec_1))
+    def test_birthday_mode_and_admin_toggle(self):
+        original_state = is_birthday_mode_enabled()
+        try:
+            # 1. Default / enabled state: student login triggers birthday modal immediately
+            set_birthday_mode(True)
+            self.assertTrue(is_birthday_mode_enabled())
 
-        # 2. On non-birthday, student login does NOT show birthday modal or preview
-        with patch("app.is_birthday_today", return_value=False):
+            bday_res = self.client.post(
+                "/login",
+                data={"username": "tester", "password": "mypassword123"},
+                follow_redirects=True,
+            )
+            self.assertEqual(bday_res.status_code, 200)
+            self.assertIn(b"HAPPY BIRTHDAY, TESTER!", bday_res.data)
+            self.assertIn(b"setTimeout(() => window.openBirthdayCelebration(), 180)", bday_res.data)
+
+            # Refresh keeps banner active without re-popping modal
+            refresh_res = self.client.get("/")
+            self.assertEqual(refresh_res.status_code, 200)
+            self.assertIn(b"Replay Fireworks", refresh_res.data)
+            self.assertNotIn(b"setTimeout(() => window.openBirthdayCelebration(), 180)", refresh_res.data)
+
+            # Student is blocked from /admin/toggle-birthday (403)
+            with self.client.session_transaction() as sess:
+                student_csrf = sess.get("csrf_token")
+            blocked_res = self.client.post(
+                "/admin/toggle-birthday",
+                data={"enabled": "false", "csrf_token": student_csrf},
+            )
+            self.assertEqual(blocked_res.status_code, 403)
+            self.client.post("/logout", data={"csrf_token": student_csrf})
+
+            # 2. Superuser turns Birthday Mode OFF via /admin/toggle-birthday
+            create_or_update_user("admin_tester", "adminpass123", is_superuser=True)
+            self.client.post(
+                "/login",
+                data={"username": "admin_tester", "password": "adminpass123"},
+                follow_redirects=True,
+            )
+            with self.client.session_transaction() as sess:
+                admin_csrf = sess.get("csrf_token")
+
+            toggle_off_res = self.client.post(
+                "/admin/toggle-birthday",
+                data={"enabled": "false", "csrf_token": admin_csrf},
+                follow_redirects=True,
+            )
+            self.assertEqual(toggle_off_res.status_code, 200)
+            self.assertIn(b"Birthday Mode disabled", toggle_off_res.data)
+            self.assertFalse(is_birthday_mode_enabled())
+
+            # Preview still works for superuser even when OFF
+            preview_res = self.client.get("/?birthday_preview=1")
+            self.assertEqual(preview_res.status_code, 200)
+            self.assertIn(b"HAPPY BIRTHDAY, ADMIN_TESTER!", preview_res.data)
+
+            self.client.post("/logout", data={"csrf_token": admin_csrf})
+
+            # 3. With Birthday Mode OFF, student login does NOT show birthday modal or banner
             normal_res = self.client.post(
                 "/login",
                 data={"username": "tester", "password": "mypassword123"},
@@ -378,51 +427,17 @@ class AuthTestCase(unittest.TestCase):
             self.assertEqual(normal_res.status_code, 200)
             self.assertNotIn(b"HAPPY BIRTHDAY", normal_res.data)
 
-            # Student cannot force preview via ?birthday_preview=1
-            preview_blocked = self.client.get("/?birthday_preview=1")
-            self.assertEqual(preview_blocked.status_code, 200)
-            self.assertNotIn(b"HAPPY BIRTHDAY", preview_blocked.data)
+            # Student cannot force preview
+            student_preview = self.client.get("/?birthday_preview=1")
+            self.assertNotIn(b"HAPPY BIRTHDAY", student_preview.data)
 
-        # Logout tester before testing birthday login
-        with self.client.session_transaction() as sess:
-            csrf = sess.get("csrf_token")
-        self.client.post("/logout", data={"csrf_token": csrf})
-
-        # 3. On Dec 1 birthday, login triggers modal + fireworks + banner immediately
-        with patch("app.is_birthday_today", return_value=True):
-            bday_res = self.client.post(
-                "/login",
-                data={"username": "tester", "password": "mypassword123"},
-                follow_redirects=True,
-            )
-            self.assertEqual(bday_res.status_code, 200)
-            self.assertIn(b"HAPPY BIRTHDAY, TESTER!", bday_res.data)
-            self.assertIn(b"openBirthdayCelebration()", bday_res.data)
-            self.assertIn(b"birthday-canvas", bday_res.data)
-
-            # Refreshing later keeps the banner all day without re-popping the modal automatically
-            refresh_res = self.client.get("/")
-            self.assertEqual(refresh_res.status_code, 200)
-            self.assertIn(b"Replay Fireworks", refresh_res.data)
-            self.assertNotIn(b"setTimeout(() => window.openBirthdayCelebration(), 180)", refresh_res.data)
-
-    def test_superuser_birthday_preview_and_playground_gift(self):
-        create_or_update_user("admin_tester", "adminpass123", is_superuser=True)
-        with patch("app.is_birthday_today", return_value=False):
-            self.client.post(
-                "/login",
-                data={"username": "admin_tester", "password": "adminpass123"},
-                follow_redirects=True,
-            )
-            preview_res = self.client.get("/?birthday_preview=1")
-            self.assertEqual(preview_res.status_code, 200)
-            self.assertIn(b"HAPPY BIRTHDAY, ADMIN_TESTER!", preview_res.data)
-            self.assertIn(b"setTimeout(() => window.openBirthdayCelebration(), 180)", preview_res.data)
-
-            # Check playground birthday gift template exists
+            # Playground birthday gift route still works cleanly
             pg_res = self.client.get("/playground?template=birthday")
             self.assertEqual(pg_res.status_code, 200)
             self.assertIn(b"SECRET BIRTHDAY GIFT UNLOCKED", pg_res.data)
+        finally:
+            # Always restore Firestore state so tests don't alter live setting
+            set_birthday_mode(original_state)
 
 
 if __name__ == "__main__":

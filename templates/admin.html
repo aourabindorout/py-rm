@@ -61,6 +61,63 @@
         </p>
     </div>
 
+    <!-- Birthday Celebration Toggle Card -->
+    <section class="rounded-2xl border p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-4 {% if birthday_enabled %}bg-fuchsia-950/20 border-fuchsia-500/40{% else %}bg-slate-900/60 border-slate-800{% endif %}">
+        <div class="flex items-start sm:items-center gap-3.5">
+            <span class="text-3xl">🎂</span>
+            <div>
+                <div class="flex items-center gap-2">
+                    <h2 class="text-base font-bold text-white">Birthday Login Celebration</h2>
+                    {% if birthday_enabled %}
+                    <span class="px-2.5 py-0.5 rounded-full text-[11px] font-bold uppercase tracking-wider bg-emerald-500/15 text-emerald-300 border border-emerald-500/30">
+                        Active
+                    </span>
+                    {% else %}
+                    <span class="px-2.5 py-0.5 rounded-full text-[11px] font-bold uppercase tracking-wider bg-slate-800 text-slate-400 border border-slate-700">
+                        Off
+                    </span>
+                    {% endif %}
+                </div>
+                <p class="text-xs text-slate-300 mt-1">
+                    {% if birthday_enabled %}
+                        Currently showing fireworks, birthday terminal message, 8-bit song &amp; gift upon login until you turn it off.
+                    {% else %}
+                        Birthday celebration is turned off. Normal roadmap view is active.
+                    {% endif %}
+                </p>
+            </div>
+        </div>
+
+        <div class="flex flex-wrap items-center gap-2.5 shrink-0">
+            <a 
+                href="/?birthday_preview=1" 
+                class="px-3.5 py-2 rounded-xl border border-slate-700 bg-slate-800/70 hover:bg-slate-800 text-xs font-semibold text-slate-200 transition-all"
+            >
+                🎆 Preview Now
+            </a>
+            <form method="POST" action="/admin/toggle-birthday" class="inline">
+                <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                {% if birthday_enabled %}
+                <input type="hidden" name="enabled" value="false">
+                <button 
+                    type="submit" 
+                    class="px-4 py-2 rounded-xl bg-rose-500/15 hover:bg-rose-500/25 border border-rose-500/40 text-rose-300 text-xs font-bold transition-all cursor-pointer"
+                >
+                    Turn Off Birthday Mode
+                </button>
+                {% else %}
+                <input type="hidden" name="enabled" value="true">
+                <button 
+                    type="submit" 
+                    class="px-4 py-2 rounded-xl bg-gradient-to-r from-emerald-500 to-teal-600 hover:from-emerald-400 hover:to-teal-500 text-slate-950 text-xs font-extrabold shadow-lg shadow-emerald-500/20 transition-all cursor-pointer"
+                >
+                    🎉 Turn On Birthday Mode
+                </button>
+                {% endif %}
+            </form>
+        </div>
+    </section>
+
     <!-- Quick Stats -->
     <div class="grid grid-cols-1 sm:grid-cols-3 gap-4">
         <div class="p-5 rounded-2xl bg-slate-900/60 border border-slate-800 backdrop-blur-sm">
