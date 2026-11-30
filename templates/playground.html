@@ -271,11 +271,11 @@ else:
     print(f"Game over! The secret number was {secret}. Try again!")
 `,
         birthday: `# 🎂 SECRET BIRTHDAY GIFT UNLOCKED! 🐍
-# Press "Run Code" (or Ctrl+Enter) to light the candles & get your coding fortune!
+# Press "Run Code" (or Ctrl+Enter) anytime for a new birthday coding fortune!
 
 import random
 
-hero = input("Enter the Birthday Hero's name: ").strip() or "{{ current_user.username }}"
+hero = {{ current_user.username | tojson }}
 
 cake = f"""
          i   i   i   i   i
@@ -469,7 +469,8 @@ print(f"🔮 Birthday Coding Fortune: {random.choice(fortunes)}")
         loadTemplate(requestedTemplate);
         if (requestedTemplate === "birthday") {
             clearTerminal();
-            appendTerminalLine("🎁 Birthday Gift Unwrapped! Click 'Run Code' (or press Ctrl+Enter) to light your Python cake!", "info");
+            appendTerminalLine("🎁 Unwrapping your Python Birthday Gift...", "info");
+            runPythonCode();
         }
     }
 </script>

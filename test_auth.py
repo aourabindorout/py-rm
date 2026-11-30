@@ -431,10 +431,12 @@ class AuthTestCase(unittest.TestCase):
             student_preview = self.client.get("/?birthday_preview=1")
             self.assertNotIn(b"HAPPY BIRTHDAY", student_preview.data)
 
-            # Playground birthday gift route still works cleanly
+            # Playground birthday gift uses logged-in username directly without input() prompt
             pg_res = self.client.get("/playground?template=birthday")
             self.assertEqual(pg_res.status_code, 200)
             self.assertIn(b"SECRET BIRTHDAY GIFT UNLOCKED", pg_res.data)
+            self.assertIn(b'hero = "tester"', pg_res.data)
+            self.assertNotIn(b"Enter the Birthday Hero", pg_res.data)
         finally:
             # Always restore Firestore state so tests don't alter live setting
             set_birthday_mode(original_state)
