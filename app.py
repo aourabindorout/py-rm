@@ -33,8 +33,6 @@ from db import (
     update_checklist_item,
     update_topic_completion,
     save_quiz_result,
-    is_birthday_mode_enabled,
-    set_birthday_mode,
 )
 from curriculum import (
     get_curriculum_data,
@@ -145,20 +143,11 @@ def home():
     curriculum = get_curriculum_data()
     progress = get_user_progress(user["username"])
     summary = compute_progress_summary(progress)
-
-    birthday_active = is_birthday_mode_enabled()
-    is_preview = bool(user.get("is_superuser") and request.args.get("birthday_preview") == "1")
-    just_logged_in_birthday = bool(session.pop("show_birthday_splash", False))
-    show_birthday_banner = birthday_active or is_preview
-    trigger_birthday_modal = (birthday_active and just_logged_in_birthday) or is_preview
-
     return render_template(
         "home.html",
         current_user=user,
         curriculum=curriculum,
         summary=summary,
-        show_birthday_banner=show_birthday_banner,
-        trigger_birthday_modal=trigger_birthday_modal,
     )
 
 
@@ -319,8 +308,6 @@ def login():
             )
             session["session_token"] = token
             session["csrf_token"] = secrets.token_hex(32)
-            if is_birthday_mode_enabled():
-                session["show_birthday_splash"] = True
             flash(f"Welcome back, {user['username']}!", "success")
             return redirect(url_for("home"))
         else:
@@ -345,29 +332,7 @@ def require_superuser(f):
 def admin_dashboard():
     users = list_all_users_with_progress()
     user = getattr(g, "current_user", None)
-    return render_template(
-        "admin.html",
-        current_user=user,
-        users=users,
-        birthday_enabled=is_birthday_mode_enabled(),
-    )
-
-
-@app.route("/admin/toggle-birthday", methods=["POST"])
-@require_superuser
-@limiter.limit("10 per minute", key_func=get_remote_address)
-def admin_toggle_birthday():
-    _verify_csrf_or_abort()
-    enabled = request.form.get("enabled", "").lower() == "true"
-    try:
-        set_birthday_mode(enabled)
-        if enabled:
-            flash("Birthday Mode enabled! Every user will see the celebration on login.", "success")
-        else:
-            flash("Birthday Mode disabled. Normal roadmap view restored.", "info")
-    except Exception as e:
-        flash(f"Error updating Birthday Mode: {e}", "error")
-    return redirect(url_for("admin_dashboard"))
+    return render_template("admin.html", current_user=user, users=users)
 
 
 @app.route("/admin/create-user", methods=["POST"])

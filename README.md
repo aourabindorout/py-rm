@@ -228,22 +228,6 @@ To prevent automated credential stuffing, bot scraping, and billing spikes from 
 
 ---
 
-### Phase 12: Persistent Birthday Login Celebration & Secret Playground Gift
-1. **Immediate Activation & Persistent Admin Toggle (`db.py:is_birthday_mode_enabled` & `/admin/toggle-birthday`)**:
-   - Stored `birthday_mode` persistently in Firestore `settings/site`, defaulting to `True` immediately upon deployment with **no automatic 24-hour expiration**.
-   - Setting `session["show_birthday_splash"] = True` inside `POST /login` launches the celebration **immediately upon login**, while keeping `/login` completely private.
-   - Subsequent page refreshes suppress auto-reopening while preserving a celebratory Birthday Banner with **"🎆 Replay Fireworks"** until the admin turns Birthday Mode off in `/admin`.
-2. **Full-Screen Fireworks, Neon Card & 8-Bit Web Audio Synth (`templates/_birthday_modal.html`)**:
-   - Built a 60fps HTML5 `<canvas>` physics engine launching colorful firework rockets, radial spark bursts, and confetti ribbons.
-   - Styled a cyber-Python `BirthdayLegend` card with catchy level-up messaging.
-   - Added an 8-bit chiptune *Happy Birthday* melody synthesized entirely via the browser's Web Audio API (`AudioContext`) — zero external MP3s and **\$0.00 egress bandwidth**.
-3. **Secret Birthday Python Gift (`templates/playground.html`)**:
-   - Added a `birthday` gift template accessible via `/playground?template=birthday` that renders an interactive ASCII birthday cake with candles and randomized coding fortunes.
-4. **Admin Control Panel (`templates/admin.html`)**:
-   - Added a dedicated **Birthday Login Celebration** toggle card (Turn On / Turn Off) protected by `@require_superuser` and CSRF verification, plus a **🎆 Preview Now** button.
-
----
-
 ## 🗄️ Database Schemas
 
 ### Firestore Document Structure (Production)

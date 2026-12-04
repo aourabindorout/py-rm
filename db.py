@@ -345,36 +345,3 @@ def seed_default_user_from_env() -> None:
             print(f"Auto-seeded superuser '{superuser}' from environment.", flush=True)
         except Exception as e:
             logger.error("Failed to auto-seed superuser from environment: %s", e)
-
-
-# ---------------------------------------------------------
-# Site Settings (Admin-Controlled Feature Flags)
-# ---------------------------------------------------------
-
-def is_birthday_mode_enabled() -> bool:
-    """
-    Return whether Birthday Mode is currently active in Firestore.
-    Defaults to True immediately upon deployment until an admin disables it.
-    """
-    try:
-        fs = get_firestore_client()
-        doc = fs.collection("settings").document("site").get()
-        if doc.exists:
-            data = doc.to_dict() or {}
-            if "birthday_mode" in data:
-                return bool(data["birthday_mode"])
-    except Exception as e:
-        logger.warning("Failed to read birthday_mode from Firestore: %s", e)
-    return True
-
-
-def set_birthday_mode(enabled: bool) -> None:
-    """Persistently enable or disable Birthday Mode in Firestore."""
-    fs = get_firestore_client()
-    fs.collection("settings").document("site").set(
-        {
-            "birthday_mode": bool(enabled),
-            "updated_at": int(time.time()),
-        },
-        merge=True,
-    )

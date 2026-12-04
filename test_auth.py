@@ -1,14 +1,11 @@
-import time
 import unittest
-from unittest.mock import patch
+import time
 from app import app, limiter
 from db import (
     init_db,
     create_or_update_user,
     delete_user,
     get_firestore_client,
-    is_birthday_mode_enabled,
-    set_birthday_mode,
     INACTIVITY_TIMEOUT_SECONDS,
 )
 
@@ -359,87 +356,6 @@ class AuthTestCase(unittest.TestCase):
         )
         self.assertEqual(res.status_code, 200)
         self.assertIn(b"You cannot delete your own active superuser account", res.data)
-
-    def test_birthday_mode_and_admin_toggle(self):
-        original_state = is_birthday_mode_enabled()
-        try:
-            # 1. Default / enabled state: student login triggers birthday modal immediately
-            set_birthday_mode(True)
-            self.assertTrue(is_birthday_mode_enabled())
-
-            bday_res = self.client.post(
-                "/login",
-                data={"username": "tester", "password": "mypassword123"},
-                follow_redirects=True,
-            )
-            self.assertEqual(bday_res.status_code, 200)
-            self.assertIn(b"HAPPY BIRTHDAY, TESTER!", bday_res.data)
-            self.assertIn(b"setTimeout(() => window.openBirthdayCelebration(), 180)", bday_res.data)
-
-            # Refresh keeps banner active without re-popping modal
-            refresh_res = self.client.get("/")
-            self.assertEqual(refresh_res.status_code, 200)
-            self.assertIn(b"Replay Fireworks", refresh_res.data)
-            self.assertNotIn(b"setTimeout(() => window.openBirthdayCelebration(), 180)", refresh_res.data)
-
-            # Student is blocked from /admin/toggle-birthday (403)
-            with self.client.session_transaction() as sess:
-                student_csrf = sess.get("csrf_token")
-            blocked_res = self.client.post(
-                "/admin/toggle-birthday",
-                data={"enabled": "false", "csrf_token": student_csrf},
-            )
-            self.assertEqual(blocked_res.status_code, 403)
-            self.client.post("/logout", data={"csrf_token": student_csrf})
-
-            # 2. Superuser turns Birthday Mode OFF via /admin/toggle-birthday
-            create_or_update_user("admin_tester", "adminpass123", is_superuser=True)
-            self.client.post(
-                "/login",
-                data={"username": "admin_tester", "password": "adminpass123"},
-                follow_redirects=True,
-            )
-            with self.client.session_transaction() as sess:
-                admin_csrf = sess.get("csrf_token")
-
-            toggle_off_res = self.client.post(
-                "/admin/toggle-birthday",
-                data={"enabled": "false", "csrf_token": admin_csrf},
-                follow_redirects=True,
-            )
-            self.assertEqual(toggle_off_res.status_code, 200)
-            self.assertIn(b"Birthday Mode disabled", toggle_off_res.data)
-            self.assertFalse(is_birthday_mode_enabled())
-
-            # Preview still works for superuser even when OFF
-            preview_res = self.client.get("/?birthday_preview=1")
-            self.assertEqual(preview_res.status_code, 200)
-            self.assertIn(b"HAPPY BIRTHDAY, ADMIN_TESTER!", preview_res.data)
-
-            self.client.post("/logout", data={"csrf_token": admin_csrf})
-
-            # 3. With Birthday Mode OFF, student login does NOT show birthday modal or banner
-            normal_res = self.client.post(
-                "/login",
-                data={"username": "tester", "password": "mypassword123"},
-                follow_redirects=True,
-            )
-            self.assertEqual(normal_res.status_code, 200)
-            self.assertNotIn(b"HAPPY BIRTHDAY", normal_res.data)
-
-            # Student cannot force preview
-            student_preview = self.client.get("/?birthday_preview=1")
-            self.assertNotIn(b"HAPPY BIRTHDAY", student_preview.data)
-
-            # Playground birthday gift uses logged-in username directly without input() prompt
-            pg_res = self.client.get("/playground?template=birthday")
-            self.assertEqual(pg_res.status_code, 200)
-            self.assertIn(b"SECRET BIRTHDAY GIFT UNLOCKED", pg_res.data)
-            self.assertIn(b'hero = "tester"', pg_res.data)
-            self.assertNotIn(b"Enter the Birthday Hero", pg_res.data)
-        finally:
-            # Always restore Firestore state so tests don't alter live setting
-            set_birthday_mode(original_state)
 
 
 if __name__ == "__main__":
